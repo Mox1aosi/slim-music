@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { refreshTick } from '../lib/nav';
 import { api } from '../lib/api';
 import { playList } from '../lib/player';
 import { session } from '../lib/session';
@@ -17,6 +18,9 @@ const shown = computed(() => {
   if (!f) return tracks.value;
   return tracks.value.filter(t => [t.title, t.album, ...t.artists].some(s => s.toLowerCase().includes(f)));
 });
+
+// 顶栏刷新 -> 重新扫描
+watch(refreshTick, () => void scan());
 
 async function scan() {
   loading.value = true;
@@ -50,8 +54,7 @@ onMounted(() => (isAndroid || session.settings.localFolders.length) && scan());
     <header class="head">
       <h2>本地音乐</h2>
       <input v-model="filter" class="grow" placeholder="筛选" />
-      <button :disabled="!shown.length" @click="playList(shown)">播放全部</button>
-      <button :disabled="loading" @click="scan">{{ loading ? '扫描中…' : isAndroid ? '刷新' : '重新扫描' }}</button>
+      <button :disabled="!shown.length" @click="playList(shown, 0, '本地音乐')">播放全部</button>
     </header>
     <p v-if="!isAndroid && !session.settings.localFolders.length" class="muted">还没有添加文件夹，去「设置」里添加。</p>
     <p v-if="err" class="error">{{ err }}</p>

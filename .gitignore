@@ -2,3 +2,7 @@ node_modules
 dist
 src-tauri/target
 src-tauri/gen/schemas
+_tmp/
+_verify/
+安装包/
+dev.bat

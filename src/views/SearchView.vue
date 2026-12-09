@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import { api } from '../lib/api';
+import { searchQuery } from '../lib/nav';
 import type { Track } from '../lib/types';
 import TrackList from '../components/TrackList.vue';
 
-const kw = ref('');
+const kw = ref(searchQuery.value);
 const tracks = ref<Track[]>([]);
 const err = ref('');
 const loading = ref(false);
+
+// 顶栏搜索框回车后切到本页，这里接住关键词并直接搜
+watch(searchQuery, (q) => {
+  if (!q || q === kw.value) return;
+  kw.value = q;
+  void run();
+});
+
+// 从顶栏搜索框跳过来时，组件是刚挂载的，直接把关键词搜掉
+onMounted(() => {
+  if (kw.value.trim()) void run();
+});
 
 async function run(more = false) {
   if (!kw.value.trim()) return;

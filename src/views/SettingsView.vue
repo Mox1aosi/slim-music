@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { isAndroid, openExternal, saveImage } from '../lib/native';
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { open } from '@tauri-apps/plugin-dialog';
 import { api } from '../lib/api';
 import { refreshProfile, saveSettings, session } from '../lib/session';
 import { coverSrc } from '../lib/format';
 import { clearLyricMemory } from '../lib/lyrics';
+import { bgDataUrl, setBgDataUrl } from '../lib/background';
+import { checkForUpdates } from '../lib/updater';
+import BackgroundCropper from '../components/BackgroundCropper.vue';
+import Icon from '../components/Icon.vue';
 import { QUALITY_LABELS, type CacheStats, type Quality } from '../lib/types';
 
 const qrSvg = ref('');
@@ -89,9 +93,89 @@ async function clearCache() {
   }
 }
 
+const bgFileEl = ref<HTMLInputElement | null>(null);
+/** 选中的原图（等裁剪） */
+const cropSrc = ref('');
+const cropOpen = ref(false);
+
+function pickBg() {
+  bgFileEl.value?.click();
+}
+
+/** 读图 -> 缩到 1920 以内 -> 转 data URL（手机选图拿到的是 content:// 路径，必须这样转） */
+function readImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 1920;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = c.getContext('2d');
+      if (!ctx) return reject(new Error('canvas 不可用'));
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = (e) => {
+      URL.revokeObjectURL(src);
+      reject(e);
+    };
+    img.src = src;
+  });
+}
+
+async function onBgFile(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = '';
+  if (!f) return;
+  try {
+    // 先读原图，交给裁剪组件处理
+    cropSrc.value = await new Promise<string>((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = reject;
+      fr.readAsDataURL(f);
+    });
+    cropOpen.value = true;
+  } catch (err) {
+    alert(String(err));
+  }
+}
+
+async function onCropped(url: string) {
+  cropOpen.value = false;
+  cropSrc.value = '';
+  setBgDataUrl(url);
+  // 老版本的路径式背景一并清掉，避免两个叠着
+  if (session.settings.backgroundImage) {
+    session.settings.backgroundImage = null;
+    await saveSettings();
+  }
+}
+
+async function clearBg() {
+  setBgDataUrl('');
+  session.settings.backgroundImage = null;
+  await saveSettings();
+}
+
 onMounted(refreshStats);
 
 const qrSaved = ref(false);
+const updateBusy = ref(false);
+
+async function onCheckUpdates() {
+  updateBusy.value = true;
+  try {
+    await checkForUpdates();
+  } finally {
+    updateBusy.value = false;
+  }
+}
 
 async function openInNcm() {
   if (!qrUrl.value) return;
@@ -154,6 +238,28 @@ async function saveQr() {
     <button @click="addFolder">添加文件夹</button>
     </template>
 
+    <h3>背景图片</h3>
+    <p class="muted">选一张本地图片作为应用背景；不选就用系统磨砂背景。</p>
+    <div class="row">
+      <button @click="pickBg">选择图片</button>
+      <button v-if="bgDataUrl || session.settings.backgroundImage" @click="clearBg">
+        恢复默认
+      </button>
+    </div>
+    <input
+      ref="bgFileEl"
+      type="file"
+      accept="image/*"
+      style="display: none"
+      @change="onBgFile"
+    />
+    <BackgroundCropper
+      v-if="cropOpen"
+      :src="cropSrc"
+      @done="onCropped"
+      @cancel="cropOpen = false; cropSrc = ''"
+    />
+
     <h3>本地缓存</h3>
     <label class="row">
       <input
@@ -180,9 +286,21 @@ async function saveQr() {
       音频 {{ fmtBytes(stats.audioBytes) }}，{{ stats.audioFiles }} 个文件）
     </p>
     <div class="row">
-      <button :disabled="cacheBusy" @click="refreshStats">刷新用量</button>
+      <button class="icon-btn" title="刷新用量" :disabled="cacheBusy" @click="refreshStats">
+        <Icon name="refresh" :size="16" />
+      </button>
       <button :disabled="cacheBusy" @click="clearCache">清空缓存</button>
     </div>
+
+    <template v-if="!isAndroid">
+      <h3>关于与更新</h3>
+      <p class="muted">SlimMusic 0.1.2 · 自动检查 GitHub Releases 更新</p>
+      <div class="row">
+        <button :disabled="updateBusy" @click="onCheckUpdates">
+          {{ updateBusy ? '检查中…' : '检查更新' }}
+        </button>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -208,12 +326,23 @@ async function saveQr() {
   padding: 12px;
   box-sizing: border-box;
   background: #fff;
-  border-radius: 8px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   line-height: 0;
+}
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hover);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
 }
 .qr :deep(svg) {
   display: block;

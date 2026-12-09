@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SlimMusic",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "identifier": "dev.slimmusic.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -16,7 +16,16 @@
         "width": 1100,
         "height": 720,
         "minWidth": 800,
-        "minHeight": 500
+        "minHeight": 500,
+        "decorations": false,
+        "shadow": true,
+        "transparent": true,
+        "windowEffects": {
+          "effects": [
+            "acrylic"
+          ],
+          "state": "active"
+        }
       }
     ],
     "security": {
@@ -32,6 +41,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": [
       "dmg",
       "app",
@@ -44,5 +54,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZENzhGM0M5ODlBRjRCRTUKUldUbFM2K0p5Zk40YlpxOHp0VEZnUFpFbGRVbW02TjE0bzBZY2x0UVAyRDR3dEgzY3lRUkJ5L2gK",
+      "endpoints": [
+        "https://github.com/Mox1aosi/slim-music/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

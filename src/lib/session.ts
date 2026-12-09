@@ -12,6 +12,7 @@ const defaultSettings = (): Settings => ({
   repeat: 'off',
   cacheEnabled: true,
   audioCacheMaxMb: 2048,
+  backgroundImage: null,
 });
 
 export const session = reactive({

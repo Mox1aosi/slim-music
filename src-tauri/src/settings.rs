@@ -22,6 +22,9 @@ pub struct Settings {
     pub cache_enabled: bool,
     /// 音频缓存上限（MB）
     pub audio_cache_max_mb: u64,
+    /// 自定义背景图片（本地文件绝对路径），None 表示用默认磨砂背景
+    #[serde(default)]
+    pub background_image: Option<String>,
 }
 
 fn default_repeat() -> String {
@@ -38,6 +41,7 @@ impl Default for Settings {
             repeat: "off".into(),
             cache_enabled: true,
             audio_cache_max_mb: 2048,
+            background_image: None,
         }
     }
 }

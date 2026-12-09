@@ -1,24 +1,64 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   current,
-  cycleRepeat,
+  cyclePlayMode,
+  playMode,
   next,
   player,
   prev,
   seek,
   setVolume,
   togglePlay,
-  toggleShuffle,
 } from '../lib/player';
 import { coverSrc, fmtTime } from '../lib/format';
 import { isLiked, openNowPlaying, session, toggleLike } from '../lib/session';
-import SourceBadge from './SourceBadge.vue';
 import Icon from './Icon.vue';
+import AddToPlaylist from './AddToPlaylist.vue';
+import { api } from '../lib/api';
+import type { SongExtra } from '../lib/types';
+
+/** 收藏人数 / 评论数：按歌曲 id 缓存，切歌才重新拉 */
+const extra = ref<SongExtra | null>(null);
+const extraCache = new Map<number, SongExtra>();
+
+function fmtCount(n: number): string {
+  if (n >= 100000000) return `${(n / 100000000).toFixed(1)}亿`;
+  if (n >= 10000) return `${(n / 10000).toFixed(1)}万`;
+  return String(n);
+}
+
+async function loadExtra(id: number | null | undefined) {
+  if (id == null) {
+    extra.value = null;
+    return;
+  }
+  const cached = extraCache.get(id);
+  if (cached) {
+    extra.value = cached;
+    return;
+  }
+  extra.value = null;
+  try {
+    const e = await api.songExtra(id);
+    extraCache.set(id, e);
+    if (t.value?.ncmId === id) extra.value = e;
+  } catch {
+    /* 拿不到就不显示 */
+  }
+}
+
 
 const t = computed(() => current());
-const repeatLabel = computed(
-  () => ({ off: '不循环', all: '列表循环', one: '单曲循环' })[player.repeat],
+// 歌名旁边显示收藏数 / 评论数（切歌时拉一次）
+watch(() => t.value?.ncmId, (id) => void loadExtra(id), { immediate: true });
+
+const mode = computed(() => playMode());
+const modeIcon = computed(
+  () => ({ order: 'order', loop: 'repeat', one: 'repeat-1', shuffle: 'shuffle' })[mode.value],
+);
+const modeLabel = computed(
+  () => ({ order: '顺序播放', loop: '列表循环', one: '单曲循环', shuffle: '随机播放' })[mode.value],
 );
 const volumePct = computed(() => Math.round(player.volume * 100));
 const volumeIcon = computed(() => (player.volume <= 0.001 ? 'volume-mute' : 'volume'));
@@ -173,26 +213,31 @@ async function onLike() {
       <img v-if="t?.cover" :src="coverSrc(t.cover)" class="cover" />
       <div v-else class="cover ph"><Icon name="music" :size="18" /></div>
       <div v-if="t" class="info">
-        <div class="title">{{ t.title }} <SourceBadge :source="t.source" /></div>
+        <div class="title">{{ t.title }}</div>
         <div class="sub">{{ t.artists.join(' / ') }}</div>
       </div>
       <div v-else class="sub">未在播放</div>
-      <button
-        v-if="t?.source === 'netease' && session.profile"
-        class="heart"
-        :class="{ on: isLiked(t.ncmId) }"
-        title="喜欢"
-        @click.stop="onLike"
-      >
-        <Icon :name="isLiked(t.ncmId) ? 'heart-solid' : 'heart'" :size="15" />
-      </button>
+      <div v-if="t?.source === 'netease'" class="stats">
+        <button
+          class="stat"
+          :class="{ on: isLiked(t.ncmId) }"
+          :title="`收藏 ${extra?.liked ?? 0}`"
+          @click.stop="onLike"
+        >
+          <Icon :name="isLiked(t.ncmId) ? 'heart-solid' : 'heart'" :size="13" />
+          <span v-if="extra && extra.liked > 0">{{ fmtCount(extra.liked) }}</span>
+        </button>
+        <span class="stat" :title="`评论 ${extra?.comments ?? 0}`">
+          <Icon name="chat" :size="13" />
+          <span v-if="extra">{{ fmtCount(extra.comments) }}</span>
+        </span>
+      </div>
     </div>
 
     <div class="center">
       <div class="ctrls">
-        <button class="opt" :class="{ on: player.shuffle }" title="随机" @click="toggleShuffle">
-          <Icon name="shuffle" :size="15" />
-        </button>
+
+        <AddToPlaylist :track="t" :size="16" />
         <button class="opt" title="上一首" @click="prev"><Icon name="previous" :size="16" /></button>
         <button class="big" :title="player.playing ? '暂停' : '播放'" @click="togglePlay">
           <Icon :name="player.playing ? 'pause' : 'play'" :size="22" :class="{ 'play-icon': !player.playing }" />
@@ -200,11 +245,11 @@ async function onLike() {
         <button title="下一首" @click="next()"><Icon name="next" :size="16" /></button>
         <button
           class="opt"
-          :class="{ on: player.repeat !== 'off' }"
-          :title="repeatLabel"
-          @click="cycleRepeat"
+          :class="{ on: mode !== 'order' }"
+          :title="modeLabel"
+          @click="cyclePlayMode"
         >
-          <Icon :name="player.repeat === 'one' ? 'repeat-1' : 'repeat'" :size="15" />
+          <Icon :name="modeIcon" :size="15" />
         </button>
       </div>
       <div class="progress">
@@ -264,9 +309,8 @@ async function onLike() {
   grid-template-columns: 1fr 1.4fr 1fr;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--bg);
+  padding: 10px 20px;
+  background: transparent;
 }
 .now {
   display: flex;
@@ -274,16 +318,40 @@ async function onLike() {
   align-items: center;
   min-width: 0;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 2px 4px;
 }
 .now:hover {
   background: var(--hover);
 }
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+.stats .stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.stats .stat.on {
+  color: var(--accent);
+}
+.stats .stat:hover {
+  color: inherit;
+}
 .cover {
-  width: 48px;
-  height: 48px;
-  border-radius: 6px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
   object-fit: cover;
 }
 .ph {
@@ -328,13 +396,28 @@ async function onLike() {
   align-items: center;
   gap: 4px;
 }
+/* 收藏到歌单按钮：和红心、上下首保持同一条中线 */
+.ctrls :deep(.atp) {
+  display: inline-flex;
+  align-items: center;
+}
+.ctrls :deep(.atp-btn) {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
 .ctrls button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
   background: none;
   border: 0;
   color: inherit;
   cursor: pointer;
   opacity: 0.72;
-  padding: 6px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -351,20 +434,31 @@ async function onLike() {
 }
 .ctrls .big {
   opacity: 1;
-  width: 40px;
-  height: 40px;
-  background: var(--hover);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--solid);
+  color: var(--solid-text);
+}
+.ctrls button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+.ctrls .big:focus-visible {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 58%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .ctrls .big :deep(svg),
 .ctrls .big > * {
   display: block;
 }
-/* 三角形视觉重心偏左，右移/上移做光学居中 */
+/* 三角形居中显示 */
 .ctrls .big .play-icon {
-  transform: translate(2px, -1px);
+  transform: none;
 }
 .ctrls .big:hover {
-  background: var(--border);
+  background: color-mix(in srgb, var(--solid) 86%, var(--accent));
 }
 .progress {
   display: flex;
@@ -393,10 +487,10 @@ async function onLike() {
   position: absolute;
   left: 0;
   right: 0;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
+  top: 1px;
+  height: 2px;
+  margin-top: 0;
+  border-radius: 0;
   transition: none;
   pointer-events: none;
 }
@@ -496,6 +590,61 @@ async function onLike() {
 }
 
 /* 手机：底部迷你播放条（封面+标题+播放/下一首）；播放页打开时展开完整控制 */
+/* 进度条：整条贴在最上面，通栏，不显示时间数字 */
+.bar {
+  position: relative;
+  padding-top: 14px;
+}
+.progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0;
+  /* 留点边，滑动圆点不会在两端被切掉 */
+  padding: 0 6px;
+}
+.progress .time {
+  display: none;
+}
+.seek {
+  height: 16px;
+}
+
+/* ---------- 播放页模式（全屏歌词页打开时）：版式参考网易云播放页底栏 ---------- */
+.bar.full {
+  padding-top: 16px;
+}
+.bar.full .cover {
+  display: none;
+}
+.bar.full .now {
+  gap: 8px;
+}
+.bar.full .title {
+  font-size: 15px;
+}
+/* 控制键绝对居中，播放键做成圆形 */
+.bar.full .ctrls {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  gap: 14px;
+}
+.bar.full .ctrls .big {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.bar.full .err {
+  display: none;
+}
+/* 进度条不显示圆点，保持一条干净的线 */
+.progress .seek-thumb {
+  display: none;
+}
+
 @media (max-width: 700px) {
   .bar {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -507,7 +656,7 @@ async function onLike() {
   .heart { padding: 10px; }
   .center .progress, .ctrls .opt { display: none; }
   .ctrls button { min-width: 44px; min-height: 44px; }
-  .ctrls .big { width: 44px; height: 44px; }
+  .ctrls .big { width: 44px; height: 44px; border-radius: 16px; }
   .err { display: none; }
   .bar.full {
     grid-template-columns: minmax(0, 1fr);

@@ -1,38 +1,340 @@
 :root {
-  --bg: #fff; --hover: #f2f2f4; --border: #e5e5e8; --muted: #888; --accent: #e63c3c;
-  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
-  font-size: 14px; color: #222; background: var(--bg);
+  /* 磨砂半透明：窗口开了 acrylic 模糊，这里只用半透明底色透出去 */
+  --bg: rgba(250, 250, 252, 0.72);
+  --surface: rgba(255, 255, 255, 0.52);
+  --surface-strong: rgba(255, 255, 255, 0.82);
+  --hover: rgba(20, 20, 24, 0.05);
+  --border: rgba(20, 20, 24, 0.08);
+  --text: #1b1b1f;
+  --muted: #8a8a92;
+  --accent: #111114;
+  --accent-soft: rgba(17, 17, 20, 0.06);
+  --solid: #1b1b1f;
+  --solid-text: #ffffff;
+  --shadow: 0 12px 34px rgba(20, 20, 24, 0.08);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  font-family: -apple-system, 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: transparent;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #1c1c1e; --hover: #2c2c2e; --border: #3a3a3c; --muted: #999; color: #eee; }
+  :root {
+    --bg: rgba(15, 15, 18, 0.62);
+    --surface: rgba(255, 255, 255, 0.045);
+    --surface-strong: rgba(255, 255, 255, 0.08);
+    --hover: rgba(255, 255, 255, 0.065);
+    --border: rgba(255, 255, 255, 0.08);
+    --text: #f4f4f6;
+    --muted: #9a9aa3;
+    --accent: #f5f5f7;
+    --accent-soft: rgba(255, 255, 255, 0.09);
+    --solid: #f4f4f6;
+    --solid-text: #111114;
+    --shadow: 0 14px 38px rgba(0, 0, 0, 0.32);
+    color: var(--text);
+  }
 }
 * { box-sizing: border-box; }
+
+/* 滚动条：平时隐藏，滚动时淡淡出现，颜色贴近底色 */
+* { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-button { display: none; }
+.is-scrolling::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+  background-clip: padding-box;
+}
+.is-scrolling { scrollbar-color: color-mix(in srgb, var(--muted) 32%, transparent) transparent; }
+html, body { background: transparent; height: 100%; overflow: hidden; }
 body { margin: 0; }
-.app { display: grid; grid-template-columns: 180px minmax(0, 1fr); grid-template-rows: 1fr auto; height: 100vh; min-width: 0; }
-.nav { grid-row: 1; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid var(--border); }
-.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: pointer; color: inherit; text-decoration: none; }
-.nav a:hover, .nav a.on { background: var(--hover); }
-.nav a.on { color: var(--accent); font-weight: 600; }
-.nav .user { margin-top: auto; padding: 0 8px; }
+.app {
+  --sidebar-w: 196px;
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  height: 100vh;
+  min-width: 0;
+  overflow: hidden;
+  /* 整个窗口统一一层半透明底色：侧栏/内容区不再露出更亮的磨砂底 */
+  background: var(--bg);
+  transition: grid-template-columns 0.22s ease;
+}
+.app.sidebar-collapsed {
+  --sidebar-w: 68px;
+}
+.nav { grid-row: 2; display: flex; flex-direction: column; gap: 3px; padding: 14px 12px; background: transparent; position: relative; z-index: 1; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; cursor: pointer; color: inherit; text-decoration: none; font-size: 13px; }
+.nav a:hover { background: var(--hover); }
+.nav a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-sep {
+  height: 6px;
+  margin: 7px 0 5px;
+  flex-shrink: 0;
+}
+.nav-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 12px 8px;
+  flex-shrink: 0;
+}
+.nav-pls {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+.nav-pl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.nav-pl:hover {
+  background: var(--hover);
+}
+.nav-pl .pl-cover-wrap {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.nav-pl .pl-cover {
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+  background: var(--hover);
+}
+.nav-pl .pl-eq {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.nav-pl .pl-cover-wrap.playing .pl-eq {
+  display: flex;
+}
+.nav-pl .pl-cover-wrap.playing:hover .pl-eq {
+  display: none;
+}
+.nav-pl .pl-eq i {
+  width: 2px;
+  background: var(--accent);
+  border-radius: 1px;
+  animation: nav-eq 0.9s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.nav-pl .pl-eq i:nth-child(1) {
+  height: 6px;
+}
+.nav-pl .pl-eq i:nth-child(2) {
+  height: 11px;
+  animation-delay: 0.25s;
+}
+.nav-pl .pl-eq i:nth-child(3) {
+  height: 8px;
+  animation-delay: 0.5s;
+}
+.nav-pl .pl-eq.paused i {
+  animation-play-state: paused;
+}
+@keyframes nav-eq {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+.nav-pl .pl-ic {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+}
+.nav-pl .pl-cover-wrap:hover .pl-ic {
+  display: grid;
+}
+.nav-pl .pl-cover.ph {
+  display: block;
+}
+.nav-pl .pl-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app.sidebar-collapsed .nav {
+  padding-inline: 9px;
+}
+.app.sidebar-collapsed .nav > a {
+  justify-content: center;
+  padding-inline: 0;
+}
+.app.sidebar-collapsed .nav > a > span,
+.app.sidebar-collapsed .nav-sep,
+.app.sidebar-collapsed .nav-label,
+.app.sidebar-collapsed .nav-pl .pl-name {
+  display: none;
+}
+.app.sidebar-collapsed .nav-pl {
+  justify-content: center;
+  padding-inline: 0;
+}
+.app.sidebar-collapsed .nav-pl .pl-cover-wrap {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.app.sidebar-collapsed .nav-pl .pl-cover {
+  border-radius: 8px;
+}
+.nav .user { margin-top: auto; padding: 8px; border-radius: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav .user:hover { background: var(--hover); }
 .main-col {
-  grid-row: 1;
+  grid-row: 2;
   position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.content { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px; min-width: 0; }
+.content { flex: 1; min-height: 0; overflow: auto; padding: 20px 28px 28px; min-width: 0; }
 .content.locked { overflow: hidden; }
-.player { grid-column: 1 / -1; }
-.head { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
-.head h2 { margin: 0 8px 0 0; }
+.player {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  /* 兜底：即使全屏歌词页算错高度，播放条也永远压在它上面，按键不会丢 */
+  position: relative;
+  z-index: 46;
+}
+/* 歌词页打开时，底部播放条也使用同一层磨砂，避免评论等内容从底部透出 */
+.app.np-open .player {
+  background: var(--bg);
+  backdrop-filter: blur(28px) saturate(1.15);
+  -webkit-backdrop-filter: blur(28px) saturate(1.15);
+}
+/* 歌词页打开时，下层页面整体隐藏（只透出壁纸），底部播放条保留 */
+.app.np-open .topbar,
+.app.np-open .nav,
+.app.np-open .main-col {
+  visibility: hidden;
+}
+
+/** 全屏歌词页：fixed 盖住顶栏 + 侧栏 + 内容，底部播放条高度由 JS 写进 --player-h 后留出来 */
+.np-overlay {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  /* 磨砂层铺到窗口底部，底部播放条再叠在它上面 */
+  bottom: 0;
+  z-index: 45;
+}
+.np-enter-active, .np-leave-active { transition: transform .34s cubic-bezier(.22,.61,.36,1); }
+.np-enter-from, .np-leave-to { transform: translateY(100%); }
+.imm-enter-active, .imm-leave-active {
+  transition: opacity .36s ease, transform .48s cubic-bezier(.22,.8,.2,1);
+}
+.imm-enter-from, .imm-leave-to {
+  opacity: 0;
+  transform: scale(1.018);
+}
+/* 自定义背景图：铺满窗口，上面压一层暗色保证文字可读 */
+.app {
+  position: relative;
+  /* 建一个层叠上下文：背景图层放在最底，不会盖住底部导航 */
+  isolation: isolate;
+}
+.app.has-bg {
+  background: transparent;
+}
+.app-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.app-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 10, 12, 0.55);
+}
+
+/* 全局提示胶囊 */
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--player-h, 80px) + 26px);
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fff;
+  font-size: 13px;
+  z-index: 400;
+  pointer-events: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 10px);
+}
+
+.head { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.head h2 { margin: 0 10px 0 0; font-size: 22px; letter-spacing: -0.02em; }
 .grow { flex: 1; }
 .muted { color: var(--muted); }
 .error { color: #c62f2f; }
-button, input, select { font: inherit; padding: 5px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: inherit; }
+button, input, select { font: inherit; padding: 5px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 0;
+}
 input[type='range'] { padding: 0; border: 0; accent-color: var(--accent); }
 
 /* ---------- 窄屏 / 手机：底部标签栏 + 紧凑播放条 ---------- */
@@ -54,7 +356,7 @@ input[type='range'] { padding: 0; border: 0; accent-color: var(--accent); }
     padding: 2px 4px calc(2px + env(safe-area-inset-bottom));
     border-right: 0;
     border-top: 1px solid var(--border);
-    background: var(--bg);
+    background: transparent;
   }
   .nav a {
     flex: 1;
@@ -64,12 +366,23 @@ input[type='range'] { padding: 0; border: 0; accent-color: var(--accent); }
     min-height: 48px;
     justify-content: center;
     font-size: 10px;
-    border-radius: 6px;
+    border-radius: 10px;
   }
   .nav a:hover { background: none; }
   .nav a.on { background: none; }
   .nav .user { display: none; }
+  /* 手机底部导航里不显示「创建的歌单」列（改用「我的歌单」页面） */
+  .nav-sep,
+  .nav-label,
+  .nav-pls {
+    display: none;
+  }
   .app.np-open .nav { display: none; }
+  /* 歌词页时底部导航被隐藏，播放条要自己让出系统导航条的高度 */
+  .app.np-open .player {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .np-overlay { bottom: 0; }
   .content { padding: 12px 12px 16px; }
   .head { flex-wrap: wrap; gap: 8px; }
   .head h2 { font-size: 20px; flex-basis: 100%; }

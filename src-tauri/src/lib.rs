@@ -6,8 +6,9 @@ mod mobile;
 mod model;
 mod ncm;
 mod settings;
+mod wallpaper;
 
-use model::{LyricPayload, Playlist, Profile, Track};
+use model::{LyricPayload, Playlist, Profile, Track, UserPage, UserProfile};
 use settings::{PlaybackSession, Settings, Store, QUALITY_LEVELS};
 #[cfg(desktop)]
 use tauri::{
@@ -65,6 +66,124 @@ async fn logout(state: State<'_, AppState>) -> R<()> {
 #[tauri::command]
 async fn get_profile(state: State<'_, AppState>) -> R<Option<Profile>> {
     ncm::profile(&cookie(&state).await).await
+}
+
+/// 个人主页。uid 不传则看自己（需要登录）
+#[tauri::command]
+async fn user_profile(state: State<'_, AppState>, uid: Option<i64>) -> R<UserProfile> {
+    ncm::user_profile(&cookie(&state).await, uid).await
+}
+
+/// 关注列表（following=true）或粉丝列表，分页
+#[tauri::command]
+async fn user_relation(
+    state: State<'_, AppState>,
+    uid: i64,
+    following: bool,
+    offset: u32,
+    limit: Option<u32>,
+) -> R<UserPage> {
+    ncm::user_relation(&cookie(&state).await, uid, following, offset, limit.unwrap_or(30)).await
+}
+
+/// 某个用户（含别人）的歌单列表，个人主页的封面网格用
+#[tauri::command]
+async fn user_playlists_of(state: State<'_, AppState>, uid: i64) -> R<Vec<Playlist>> {
+    ncm::user_playlists(&cookie(&state).await, uid).await
+}
+
+/// 歌手主页资料
+#[tauri::command]
+async fn artist_profile(state: State<'_, AppState>, id: i64) -> R<model::ArtistProfile> {
+    ncm::artist_profile(&cookie(&state).await, id).await
+}
+
+/// 歌手热门作品
+#[tauri::command]
+async fn artist_top_songs(state: State<'_, AppState>, id: i64) -> R<Vec<Track>> {
+    ncm::artist_top_songs(&cookie(&state).await, id).await
+}
+
+/// 私信会话列表
+#[tauri::command]
+async fn msg_sessions(state: State<'_, AppState>, offset: Option<u32>) -> R<Vec<model::MsgSession>> {
+    ncm::msg_sessions(&cookie(&state).await, offset.unwrap_or(0), 30).await
+}
+
+/// 发私信
+#[tauri::command]
+async fn msg_send(state: State<'_, AppState>, uid: i64, text: String) -> R<()> {
+    ncm::msg_send(&cookie(&state).await, uid, &text).await
+}
+
+/// 私信记录
+#[tauri::command]
+async fn msg_history(state: State<'_, AppState>, uid: i64, before: Option<i64>) -> R<model::MsgHistory> {
+    let c = cookie(&state).await;
+    let me = ncm::profile(&c).await?.ok_or("请先登录")?.user_id;
+    ncm::msg_history(&c, me, uid, before.unwrap_or(0), 50).await
+}
+
+/// 收藏人数 + 评论数
+#[tauri::command]
+async fn song_extra(state: State<'_, AppState>, id: i64) -> R<model::SongExtra> {
+    ncm::song_extra(&cookie(&state).await, id).await
+}
+
+/// 歌曲评论
+#[tauri::command]
+async fn song_comments(
+    state: State<'_, AppState>,
+    id: i64,
+    offset: Option<u32>,
+    limit: Option<u32>,
+) -> R<model::CommentPage> {
+    ncm::song_comments(&cookie(&state).await, id, offset.unwrap_or(0), limit.unwrap_or(30)).await
+}
+
+/// 专辑详情（含歌曲）
+#[tauri::command]
+async fn album_detail(state: State<'_, AppState>, id: i64) -> R<model::AlbumDetail> {
+    ncm::album_detail(&cookie(&state).await, id).await
+}
+
+/// 从自己的网易云歌单移除歌曲
+#[tauri::command]
+async fn playlist_remove_track(state: State<'_, AppState>, pid: i64, ids: Vec<i64>) -> R<()> {
+    ncm::playlist_remove_track(&cookie(&state).await, pid, &ids).await
+}
+
+/// 新建网易云歌单
+#[tauri::command]
+async fn playlist_create(state: State<'_, AppState>, name: String) -> R<i64> {
+    ncm::playlist_create(&cookie(&state).await, &name).await
+}
+
+/// 把歌曲加进自己的网易云歌单
+#[tauri::command]
+async fn playlist_add_track(state: State<'_, AppState>, pid: i64, ids: Vec<i64>) -> R<()> {
+    ncm::playlist_add_track(&cookie(&state).await, pid, &ids).await
+}
+
+/// 歌手专辑
+#[tauri::command]
+async fn artist_albums(
+    state: State<'_, AppState>,
+    id: i64,
+    offset: u32,
+    limit: Option<u32>,
+) -> R<Vec<model::Album>> {
+    ncm::artist_albums(&cookie(&state).await, id, offset, limit.unwrap_or(30)).await
+}
+
+/// 当前账号的关注（含歌手），游标分页；只有看自己时能用
+#[tauri::command]
+async fn user_follows_mixed(
+    state: State<'_, AppState>,
+    cursor: Option<String>,
+    limit: Option<u32>,
+) -> R<model::FollowPage> {
+    ncm::follows_mixed(&cookie(&state).await, cursor.as_deref().unwrap_or("0"), limit.unwrap_or(50)).await
 }
 
 #[tauri::command]
@@ -144,6 +263,12 @@ async fn playlist_tracks(
             Err(e)
         }
     }
+}
+
+/// 听歌打卡：把本次播放时长同步到网易云
+#[tauri::command]
+async fn scrobble(state: State<'_, AppState>, id: i64, source_id: i64, time: i64) -> R<()> {
+    ncm::scrobble(&cookie(&state).await, id, source_id, time).await
 }
 
 #[tauri::command]
@@ -399,6 +524,11 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+#[tauri::command]
+fn desktop_wallpaper() -> Option<String> {
+    wallpaper::desktop_wallpaper()
+}
+
 #[cfg(desktop)]
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "显示窗口", true, None::<&str>)?;
@@ -461,10 +591,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .plugin(mobile::init())
-        .setup(|app| {
+        .plugin(mobile::init());
+    #[cfg(desktop)]
+    {
+        builder = builder
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_process::init());
+    }
+    let builder = builder.setup(|app| {
             let dir = app.path().app_data_dir()?;
             let _ = std::fs::create_dir_all(&dir);
             let local_pls = local_playlists::LocalPlaylistStore::new(dir.clone());
@@ -500,6 +636,14 @@ pub fn run() {
             api.prevent_close();
             let _ = window.hide();
         }
+        // Windows 11 在窗口失焦时会自动把系统背景磨砂置灰，重新设置一次拉回来
+        if let WindowEvent::Focused(false) = event {
+            let effects = tauri::window::EffectsBuilder::new()
+                .effect(tauri::window::Effect::Acrylic)
+                .state(tauri::window::EffectState::Active)
+                .build();
+            let _ = window.set_effects(effects);
+        }
     });
     builder
         .invoke_handler(tauri::generate_handler![
@@ -507,12 +651,29 @@ pub fn run() {
             login_qr_check,
             logout,
             get_profile,
+            user_profile,
+            user_relation,
+            user_playlists_of,
+            artist_profile,
+            artist_top_songs,
+            artist_albums,
+            album_detail,
+            playlist_add_track,
+            playlist_remove_track,
+            playlist_create,
+            song_comments,
+            song_extra,
+            msg_sessions,
+            msg_history,
+            msg_send,
+            user_follows_mixed,
             daily_recommend,
             search,
             my_playlists,
             playlist_tracks,
             song_url,
             song_play_src,
+            scrobble,
             cache_stats,
             cache_clear,
             get_playback_session,
@@ -537,6 +698,7 @@ pub fn run() {
             local_playlist_set_tracks,
             show_main_window,
             quit_app,
+            desktop_wallpaper,
             mobile::native_call,
             mobile::native_listen,
             mobile::platform_info

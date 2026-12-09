@@ -10,6 +10,7 @@ import {
   renameLocalPlaylist,
 } from '../lib/localPlaylists';
 import type { LocalPlaylist, Track } from '../lib/types';
+import { refreshTick } from '../lib/nav';
 import TrackList from '../components/TrackList.vue';
 
 /** 特殊 id：镜像当前播放队列，不落盘 */
@@ -94,6 +95,7 @@ async function onReorder(e: { from: number; to: number }) {
 }
 
 onMounted(ensure);
+watch(refreshTick, () => void ensure());
 watch(
   () => localPl.lists.map((p) => p.id).join(','),
   () => {
@@ -109,39 +111,19 @@ watch(
 
 <template>
   <section class="pl">
-    <aside class="side">
-      <div class="side-head">
-        <span>播放列表</span>
-        <button class="link" title="新建" @click="onCreate">＋</button>
-      </div>
-
-      <div class="item" :class="{ on: isNowPlaying }" @click="openNow">
-        <span class="name">正在播放</span>
-        <small class="muted">{{ nowPlayingTracks.length }}</small>
-      </div>
-
-      <div class="sep"></div>
-
-      <div
-        v-for="p in localPl.lists"
-        :key="p.id"
-        class="item"
-        :class="{ on: activeId === p.id }"
-        @click="open(p)"
-      >
-        <span class="name" :title="p.name" @dblclick.stop="onRename(p)">{{ p.name }}</span>
-        <small class="muted">{{ p.tracks.length }}</small>
-        <button class="mini" title="重命名" @click.stop="onRename(p)">✎</button>
-        <button class="mini" title="删除" @click.stop="onDelete(p)">×</button>
-      </div>
-    </aside>
 
     <div class="body">
       <header class="head">
-        <h2 class="title-ellip">{{ activeTitle }}</h2>
+        <select v-model="activeId" class="picker" title="切换播放列表">
+          <option :value="NOW_PLAYING">正在播放（{{ nowPlayingTracks.length }}）</option>
+          <option v-for="p in localPl.lists" :key="p.id" :value="p.id">
+            {{ p.name }}（{{ p.tracks.length }}）
+          </option>
+        </select>
+        <button class="ghost" title="新建播放列表" @click="onCreate">＋ 新建</button>
         <button
           v-if="activeTracks.length && !isNowPlaying"
-          @click="playList(activeTracks)"
+          @click="playList(activeTracks, 0, activeUser?.name ?? '正在播放')"
         >
           播放全部
         </button>
@@ -165,69 +147,14 @@ watch(
 
 <style scoped>
 .pl {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: 16px;
   min-width: 0;
-}
-.side {
-  border-right: 1px solid var(--border);
-  padding-right: 10px;
-  max-height: calc(100vh - 140px);
-  overflow: auto;
-}
-.side-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.link {
-  background: none;
-  border: 0;
-  font-size: 18px;
-  cursor: pointer;
-  color: var(--accent);
-  padding: 0 6px;
-}
-.sep {
-  height: 1px;
-  background: var(--border);
-  margin: 8px 0;
-}
-.item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  gap: 4px;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.item .name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.item:hover,
-.item.on {
-  background: var(--hover);
-}
-.mini {
-  background: none;
-  border: 0;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 2px 4px;
-  opacity: 0;
-}
-.item:hover .mini {
-  opacity: 1;
 }
 .body {
   min-width: 0;
+}
+.picker {
+  max-width: 280px;
+  border-radius: 10px;
 }
 .title-ellip {
   overflow: hidden;
