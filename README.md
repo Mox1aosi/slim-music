@@ -5,7 +5,12 @@ Tauri 2 + Rust + Vue 3，支持 **macOS、Windows、Android** 三端（Windows �
 
 > 作者：[Yuhua Zhang](https://github.com/Delture)（Delture）。本项目在 **Grok Bot** 辅助下开发完成。
 
-## 最近更新（0.1.3）
+## 最近更新（0.1.4）
+
+- 新增单实例运行：重复点击桌面或开始菜单快捷方式时，不再启动第二个后台进程，而是恢复、显示并聚焦已经打开的 SlimMusic 窗口。
+- Windows、macOS 均启用单实例保护；隐藏到托盘或最小化后，再次从快捷方式打开也会回到原窗口。
+
+### 0.1.3
 
 - 修复桌面侧栏收起 / 展开时，导航文字、分组标题和歌单列表瞬间跳位的问题。
 - 侧栏宽度、品牌文字、导航标签和歌单列表改为同一套缓动同步过渡，连续快速切换也保持顺滑。
@@ -55,7 +60,7 @@ Tauri 2 + Rust + Vue 3，支持 **macOS、Windows、Android** 三端（Windows �
 
 - **macOS**（Apple Silicon）：`.dmg`。应用未签名，首次打开请在「应用程序」里右键 →「打开」，或执行 `xattr -cr /Applications/SlimMusic.app`
 - **Windows**（x64）：`-setup.exe`。若出现 SmartScreen 提示，点「更多信息」→「仍要运行」
-- **Android**（arm64）：`.apk`。当前 0.1.3 未生成 APK，源码和 Android 工程版本已同步；安装时需允许「安装未知来源应用」
+- **Android**（arm64）：`.apk`。当前 0.1.4 未生成 APK，源码和 Android 工程版本已同步；安装时需允许「安装未知来源应用」
 
 ## 开发与构建
 

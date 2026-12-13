@@ -294,7 +294,7 @@ async function saveQr() {
 
     <template v-if="!isAndroid">
       <h3>关于与更新</h3>
-      <p class="muted">SlimMusic 0.1.3 · 自动检查 GitHub Releases 更新</p>
+      <p class="muted">SlimMusic 0.1.4 · 自动检查 GitHub Releases 更新</p>
       <div class="row">
         <button :disabled="updateBusy" @click="onCheckUpdates">
           {{ updateBusy ? '检查中…' : '检查更新' }}
