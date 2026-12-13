@@ -132,7 +132,7 @@ onUnmounted(() => {
   background: transparent;
   user-select: none;
   -webkit-user-select: none;
-  transition: grid-template-columns 0.22s ease;
+  transition: grid-template-columns var(--sidebar-anim-duration) var(--sidebar-anim-ease);
 }
 .bar-main {
   display: flex;
@@ -148,6 +148,7 @@ onUnmounted(() => {
   gap: 9px;
   cursor: pointer;
   flex-shrink: 0;
+  transition: gap var(--sidebar-anim-duration) var(--sidebar-anim-ease);
 }
 .logo {
   opacity: 0.96;
@@ -157,9 +158,23 @@ onUnmounted(() => {
   font-size: 14.5px;
   letter-spacing: -0.01em;
   line-height: 1;
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    max-width var(--sidebar-anim-duration) var(--sidebar-anim-ease),
+    opacity 160ms ease,
+    transform var(--sidebar-anim-duration) var(--sidebar-anim-ease);
 }
 :global(.app.sidebar-collapsed .app-name) {
-  display: none;
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-4px);
+}
+:global(.app.sidebar-collapsed .brand) {
+  gap: 0;
 }
 
 .nav-back {
